@@ -1,10 +1,10 @@
 using System;
-using System.Numerics;
+using Dalamud.Game.ClientState.Statuses;
+using Dalamud.Game.Network;
 using Dalamud.Hooking;
-using FFXIVClientStructs.FFXIV.Application.Network;
+using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
-using FFXIVClientStructs.FFXIV.Client.Game.Character;
-using FFXIVClientStructs.FFXIV.Client.Game.Object;
+using Status = FFXIVClientStructs.FFXIV.Client.Game.Status;
 
 namespace NoClippy
 {
@@ -14,25 +14,24 @@ namespace NoClippy
 
         public const float DefaultClientAnimationLock = 0.5f;
 
-        public delegate void UseActionEventDelegate(ActionManager* actionManager, ActionType actionType, uint actionId, ulong targetId, uint extraParam, ActionManager.UseActionMode mode, uint comboRouteId, bool* outOptAreaTargeted, bool ret);
+        public delegate void UseActionEventDelegate(nint actionManager, uint actionType, uint actionID, ulong targetedActorID, uint param, uint useType, int pvp, nint a8, byte ret);
         public static event UseActionEventDelegate OnUseAction;
-
-        private static Hook<ActionManager.Delegates.UseAction> UseActionHook;
-
-        private static bool UseActionDetour(ActionManager* thisPtr, ActionType actionType, uint actionId, ulong targetId, uint extraParam, ActionManager.UseActionMode mode, uint comboRouteId, bool* outOptAreaTargeted)
+        private delegate byte UseActionDelegate(nint actionManager, uint actionType, uint actionID, ulong targetedActorID, uint param, uint useType, int pvp, nint a8);
+        private static Hook<UseActionDelegate> UseActionHook;
+        private static byte UseActionDetour(nint actionManager, uint actionType, uint actionID, ulong targetedActorID, uint param, uint useType, int pvp, nint a8)
         {
-            var ret = UseActionHook.Original(thisPtr, actionType, actionId, targetId, extraParam, mode, comboRouteId, outOptAreaTargeted);
-            OnUseAction?.Invoke(thisPtr, actionType, actionId, targetId, extraParam, mode, comboRouteId, outOptAreaTargeted, ret);
+            var ret = UseActionHook.Original(actionManager, actionType, actionID, targetedActorID, param, useType, pvp, a8);
+            OnUseAction?.Invoke(actionManager, actionType, actionID, targetedActorID, param, useType, pvp, a8, ret);
             return ret;
         }
 
         public delegate void UseActionLocationEventDelegate(nint actionManager, uint actionType, uint actionID, ulong targetedActorID, nint vectorLocation, uint param, byte ret);
         public static event UseActionLocationEventDelegate OnUseActionLocation;
-        private delegate byte UseActionLocationDelegate(nint actionManager, uint actionType, uint actionID, ulong targetedActorID, nint vectorLocation, uint param, byte c);
+        private delegate byte UseActionLocationDelegate(nint actionManager, uint actionType, uint actionID, ulong targetedActorID, nint vectorLocation, uint param);
         private static Hook<UseActionLocationDelegate> UseActionLocationHook;
-        private static byte UseActionLocationDetour(nint actionManager, uint actionType, uint actionID, ulong targetedActorID, nint vectorLocation, uint param, byte c)
+        private static byte UseActionLocationDetour(nint actionManager, uint actionType, uint actionID, ulong targetedActorID, nint vectorLocation, uint param)
         {
-            var ret =  UseActionLocationHook.Original(actionManager, actionType, actionID, targetedActorID, vectorLocation, param, c);
+            var ret =  UseActionLocationHook.Original(actionManager, actionType, actionID, targetedActorID, vectorLocation, param);
             OnUseActionLocation?.Invoke(actionManager, actionType, actionID, targetedActorID, vectorLocation, param, ret);
             return ret;
         }
@@ -44,7 +43,7 @@ namespace NoClippy
         private static void CastBeginDetour(ulong objectID, nint packetData)
         {
             CastBeginHook.Original(objectID, packetData);
-            if (objectID != DalamudApi.ObjectTable.LocalPlayer?.GameObjectId) return;
+            if (objectID != DalamudApi.ClientState.LocalPlayer?.GameObjectId) return;
             OnCastBegin?.Invoke(objectID, packetData);
             invokeCastInterrupt = true;
         }
@@ -61,46 +60,65 @@ namespace NoClippy
             invokeCastInterrupt = false;
         }
 
-        public delegate void ReceiveActionEffectEventDelegate(uint casterEntityId, Character* casterPtr, Vector3* targetPos, ActionEffectHandler.Header* header, ActionEffectHandler.TargetEffects* effects, GameObjectId* targetEntityIds, float oldLock, float newLock);
+        public delegate void ReceiveActionEffectEventDelegate(int sourceActorID, nint sourceActor, nint vectorPosition, nint effectHeader, nint effectArray, nint effectTrail, float oldLock, float newLock);
         public static event ReceiveActionEffectEventDelegate OnReceiveActionEffect;
-        private static Hook<ActionEffectHandler.Delegates.Receive> ReceiveActionEffectHook;
-
-        private static void ReceiveActionEffectDetour(uint casterEntityId, Character* casterPtr, Vector3* targetPos, ActionEffectHandler.Header* header, ActionEffectHandler.TargetEffects* effects, GameObjectId* targetEntityIds)
+        private delegate void ReceiveActionEffectDelegate(int sourceActorID, nint sourceActor, nint vectorPosition, nint effectHeader, nint effectArray, nint effectTrail);
+        private static Hook<ReceiveActionEffectDelegate> ReceiveActionEffectHook;
+        private static void ReceiveActionEffectDetour(int sourceActorID, nint sourceActor, nint vectorPosition, nint effectHeader, nint effectArray, nint effectTrail)
         {
             var oldLock = actionManager->animationLock;
-            ReceiveActionEffectHook.Original(casterEntityId, casterPtr, targetPos, header, effects, targetEntityIds);
-            OnReceiveActionEffect?.Invoke(casterEntityId, casterPtr, targetPos, header, effects, targetEntityIds, oldLock, actionManager->animationLock);
+            ReceiveActionEffectHook.Original(sourceActorID, sourceActor, vectorPosition, effectHeader, effectArray, effectTrail);
+            OnReceiveActionEffect?.Invoke(sourceActorID, sourceActor, vectorPosition, effectHeader, effectArray, effectTrail, oldLock, actionManager->animationLock);
         }
 
-        private static Hook<ZoneClient.Delegates.SendPacket> SendPacketHook;
-
-        public delegate void NetworkMessageEventDelegate();
-        public static event NetworkMessageEventDelegate OnNetworkMessageDelegate;
-
-
-        private static bool SendPacketDetour(ZoneClient* zoneClient, nint packet, uint a3, uint a4, bool a5)
+        public delegate void UpdateStatusListEventDelegate(StatusList statusList, short slot, ushort statusID, float remainingTime, ushort stackParam, uint sourceID);
+        public static event UpdateStatusListEventDelegate OnUpdateStatusList;
+        private delegate byte UpdateStatusDelegate(nint status, short slot, ushort statusID, float remainingTime, ushort stackParam, uint sourceID, bool individualUpdate);
+        //public static event UpdateStatusDelegate OnUpdateStatus;
+        private static Hook<UpdateStatusDelegate> UpdateStatusHook;
+        private static byte UpdateStatusDetour(nint statusList, short slot, ushort statusID, float remainingTime, ushort stackParam, uint sourceID, bool individualUpdate)
         {
-            OnNetworkMessageDelegate?.Invoke();
-            return SendPacketHook.Original(zoneClient, packet, a3, a4, a5);
+            var statusPtr = (Status*)(statusList + 0x8 + 0xC * slot);
+            var oldStatusID = statusPtr->StatusId;
+            var oldSourceID = statusPtr->SourceId;
+            var ret = UpdateStatusHook.Original(statusList, slot, statusID, remainingTime, stackParam, sourceID, individualUpdate);
+
+            if (DalamudApi.ClientState.LocalPlayer is not { } p || statusList.ToInt64() != p.StatusList.Address.ToInt64()) return ret;
+
+            //OnUpdateStatus?.Invoke(statusList, slot, statusID, remainingTime, stackParam, sourceID, individualUpdate);
+
+            if (statusID != 0 && (oldStatusID != statusID || oldSourceID != sourceID))
+                OnUpdateStatusList?.Invoke(p.StatusList, slot, statusID, remainingTime, stackParam, sourceID);
+
+            if (!individualUpdate && slot == p.StatusList.Length - 1)
+                OnUpdateStatusList?.Invoke(p.StatusList, -1, 0, 0, 0, 0);
+
+            return ret;
         }
+
+        public static event IGameNetwork.OnNetworkMessageDelegate OnNetworkMessage;
+        private static void NetworkMessage(nint dataPtr, ushort opCode, uint sourceActorId, uint targetActorId, NetworkMessageDirection direction) =>
+            OnNetworkMessage?.Invoke(dataPtr, opCode, sourceActorId, targetActorId, direction);
 
         public static void Initialize()
         {
             actionManager = (Structures.ActionManager*)ActionManager.Instance();
 
-            UseActionHook = DalamudApi.GameInteropProvider.HookFromAddress<ActionManager.Delegates.UseAction>((nint)ActionManager.MemberFunctionPointers.UseAction, UseActionDetour);
+            UseActionHook = DalamudApi.GameInteropProvider.HookFromAddress<UseActionDelegate>((nint)ActionManager.MemberFunctionPointers.UseAction, UseActionDetour);
             UseActionLocationHook = DalamudApi.GameInteropProvider.HookFromAddress<UseActionLocationDelegate>((nint)ActionManager.MemberFunctionPointers.UseActionLocation, UseActionLocationDetour);
-            CastBeginHook = DalamudApi.GameInteropProvider.HookFromAddress<CastBeginDelegate>(DalamudApi.SigScanner.ScanText("40 53 57 48 81 EC ?? ?? ?? ?? 48 8B FA 8B D1"), CastBeginDetour); // Bad sig, found within ActorCast packet
-            CastInterruptHook = DalamudApi.GameInteropProvider.HookFromAddress<CastInterruptDelegate>(DalamudApi.SigScanner.ScanText("48 8B C4 48 83 EC 48 48 89 58 08"), CastInterruptDetour);
-            ReceiveActionEffectHook = DalamudApi.GameInteropProvider.HookFromAddress<ActionEffectHandler.Delegates.Receive>(ActionEffectHandler.Addresses.Receive.Value, ReceiveActionEffectDetour);
-            SendPacketHook = DalamudApi.GameInteropProvider.HookFromAddress<ZoneClient.Delegates.SendPacket>((nint)ZoneClient.MemberFunctionPointers.SendPacket, SendPacketDetour);
+            CastBeginHook = DalamudApi.GameInteropProvider.HookFromAddress<CastBeginDelegate>(DalamudApi.SigScanner.ScanText("40 56 41 56 48 81 EC ?? ?? ?? ?? 48 8B F2"), CastBeginDetour); // Bad sig, found within ActorCast packet
+            CastInterruptHook = DalamudApi.GameInteropProvider.HookFromAddress<CastInterruptDelegate>(DalamudApi.SigScanner.ScanText("E8 ?? ?? ?? ?? EB 6A 41 8B D6"), CastInterruptDetour);
+            ReceiveActionEffectHook = DalamudApi.GameInteropProvider.HookFromAddress<ReceiveActionEffectDelegate>(DalamudApi.SigScanner.ScanModule("40 55 53 56 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 70 "), ReceiveActionEffectDetour);
+            UpdateStatusHook = DalamudApi.GameInteropProvider.HookFromAddress<UpdateStatusDelegate>(DalamudApi.SigScanner.ScanText("E8 ?? ?? ?? ?? FF C6 48 8D 5B 0C"), UpdateStatusDetour);
+            
+            DalamudApi.GameNetwork.NetworkMessage += NetworkMessage;
 
             UseActionHook.Enable();
             UseActionLocationHook.Enable();
             CastBeginHook.Enable();
             CastInterruptHook.Enable();
             ReceiveActionEffectHook.Enable();
-            SendPacketHook.Enable();
+            //UpdateStatusHook.Enable();
         }
 
         public static event Action OnUpdate;
@@ -108,6 +126,8 @@ namespace NoClippy
 
         public static void Dispose()
         {
+            DalamudApi.GameNetwork.NetworkMessage -= NetworkMessage;
+
             UseActionHook?.Dispose();
             OnUseAction = null;
             UseActionLocationHook?.Dispose();
@@ -118,10 +138,13 @@ namespace NoClippy
             OnCastInterrupt = null;
             ReceiveActionEffectHook?.Dispose();
             OnReceiveActionEffect = null;
-            SendPacketHook?.Dispose();
-            OnNetworkMessageDelegate = null;
+            UpdateStatusHook?.Dispose();
+            OnUpdateStatusList = null;
+            //OnUpdateStatus = null;
 
             OnUpdate = null;
+
+            //DefaultClientAnimationLock = 0.5f;
         }
     }
 }

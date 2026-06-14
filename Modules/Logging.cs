@@ -1,6 +1,6 @@
 using System;
 using Dalamud.Game.Text;
-using Dalamud.Bindings.ImGui;
+using ImGuiNET;
 
 namespace NoClippy
 {

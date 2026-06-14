@@ -1,14 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using System.Text;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.Network;
 using FFXIVClientStructs.FFXIV.Client.Game;
-using Dalamud.Bindings.ImGui;
-using FFXIVClientStructs.FFXIV.Client.Game.Character;
-using FFXIVClientStructs.FFXIV.Client.Game.Object;
+using ImGuiNET;
 using static NoClippy.NoClippy;
 
 namespace NoClippy
@@ -101,11 +98,11 @@ namespace NoClippy.Modules
         private void CastBegin(ulong objectID, nint packetData) => isCasting = true;
         private void CastInterrupt(nint actionManager) => isCasting = false;
 
-        private unsafe void ReceiveActionEffect(uint casterEntityId, Character* casterPtr, Vector3* targetPos, ActionEffectHandler.Header* header, ActionEffectHandler.TargetEffects* effects, GameObjectId* targetEntityIds, float oldLock, float newLock)
+        private unsafe void ReceiveActionEffect(int sourceActorID, nint sourceActor, nint vectorPosition, nint effectHeader, nint effectArray, nint effectTrail, float oldLock, float newLock)
         {
             try
             {
-                if (oldLock == newLock || (nint)casterPtr != DalamudApi.ObjectTable.LocalPlayer?.Address) return;
+                if (oldLock == newLock || sourceActor != DalamudApi.ClientState.LocalPlayer?.Address) return;
 
                 // Ignore cast locks (caster tax, teleport, lb)
                 if (isCasting)
@@ -122,7 +119,7 @@ namespace NoClippy.Modules
                     return;
                 }
 
-                if (newLock != header->AnimationLock)
+                if (newLock != *(float*)(effectHeader + 0x10))
                 {
                     PrintError("Mismatched animation lock offset! This can be caused by another plugin affecting the animation lock.");
                     return;
@@ -136,8 +133,8 @@ namespace NoClippy.Modules
                     PrintError($"Unexpected lock of {F2MS(newLock)} ms, temporary dry run has been enabled. Please disable any other programs or plugins that may be affecting the animation lock.");
                 }
 
-                var sequence = header->SourceSequence; // This is 0 for some special actions
-                var actionID = header->SpellId;
+                var sequence = *(ushort*)(effectHeader + 0x18); // This is 0 for some special actions
+                var actionID = *(ushort*)(effectHeader + 0x1C);
                 var appliedLock = appliedAnimationLocks.GetValueOrDefault(sequence, 0.5f);
 
                 if (sequence == Game.actionManager->currentSequence)
@@ -199,8 +196,9 @@ namespace NoClippy.Modules
             catch { PrintError("Error in AnimationLock Module"); }
         }
 
-        private void NetworkMessage()
+        private void NetworkMessage(nint dataPtr, ushort opCode, uint sourceActorId, uint targetActorId, NetworkMessageDirection direction)
         {
+            if (direction != NetworkMessageDirection.ZoneUp) return;
             intervalPackets[intervalPacketsIndex]++;
         }
 
@@ -230,7 +228,7 @@ namespace NoClippy.Modules
 
             if (Config.EnableAnimLockComp)
             {
-                ImGui.Columns(2, "AnimlockColumns", false);
+                ImGui.Columns(2, null, false);
 
                 if (ImGui.Checkbox("Enable Logging", ref Config.EnableLogging))
                     Config.Save();
@@ -252,24 +250,24 @@ namespace NoClippy.Modules
             ImGui.TextUnformatted($"Reduced a total time of {TimeSpan.FromSeconds(Config.TotalAnimationLockReduction):d\\:hh\\:mm\\:ss} from {Config.TotalActionsReduced} actions");
         }
 
-        public override unsafe void Enable()
+        public override void Enable()
         {
             Game.OnUseActionLocation += UseActionLocation;
             Game.OnCastBegin += CastBegin;
             Game.OnCastInterrupt += CastInterrupt;
             Game.OnReceiveActionEffect += ReceiveActionEffect;
+            Game.OnNetworkMessage += NetworkMessage;
             Game.OnUpdate += Update;
-            Game.OnNetworkMessageDelegate += NetworkMessage;
         }
 
-        public override unsafe void Disable()
+        public override void Disable()
         {
             Game.OnUseActionLocation -= UseActionLocation;
             Game.OnCastBegin -= CastBegin;
             Game.OnCastInterrupt -= CastInterrupt;
             Game.OnReceiveActionEffect -= ReceiveActionEffect;
+            Game.OnNetworkMessage -= NetworkMessage;
             Game.OnUpdate -= Update;
-            Game.OnNetworkMessageDelegate -= NetworkMessage;
         }
     }
 }

@@ -5,7 +5,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Dalamud.Game.ClientState.Statuses;
 using FFXIVClientStructs.FFXIV.Client.Game;
-using Dalamud.Bindings.ImGui;
+using ImGuiNET;
 
 namespace NoClippy
 {
@@ -47,7 +47,7 @@ namespace NoClippy.Modules
 
             public PredictedStatus Add(ushort statusID = 0, byte stacks = 0, byte param = 0, bool replace = false, float timer = 0.75f, Action endAction = null)
             {
-                var statusList = DalamudApi.ObjectTable.LocalPlayer!.StatusList;
+                var statusList = DalamudApi.ClientState.LocalPlayer!.StatusList;
 
                 int prev;
 
@@ -87,7 +87,7 @@ namespace NoClippy.Modules
 
             public void Update(float dt)
             {
-                var statusList = DalamudApi.ObjectTable.LocalPlayer?.StatusList;
+                var statusList = DalamudApi.ClientState.LocalPlayer?.StatusList;
                 var exists = statusList != null;
 
                 for (int i = statuses.Count - 1; i >= 0; i--)
@@ -160,14 +160,14 @@ namespace NoClippy.Modules
                 }
 
                 if (reapply)
-                    Apply(DalamudApi.ObjectTable.LocalPlayer!.StatusList);
+                    Apply(DalamudApi.ClientState.LocalPlayer!.StatusList);
             }
 
             public bool Remove(PredictedStatus status)
             {
                 var removed = statuses.Remove(status);
 
-                if (removed && DalamudApi.ObjectTable.LocalPlayer?.StatusList is { } statusList)
+                if (removed && DalamudApi.ClientState.LocalPlayer?.StatusList is { } statusList)
                 {
                     status.TryRemove(statusList);
                     status.endAction?.Invoke();
@@ -291,7 +291,7 @@ namespace NoClippy.Modules
                     status.beginAction?.Invoke();
             }
 
-            predictedStatusList.Apply(DalamudApi.ObjectTable.LocalPlayer!.StatusList);
+            predictedStatusList.Apply(DalamudApi.ClientState.LocalPlayer!.StatusList);
         }
 
         private void PredictMudras(uint actionID)
@@ -317,7 +317,7 @@ namespace NoClippy.Modules
         {
             var mudraStacks = 0;
 
-            var statusList = DalamudApi.ObjectTable.LocalPlayer!.StatusList;
+            var statusList = DalamudApi.ClientState.LocalPlayer!.StatusList;
             for (int i = 0; i < statusList.Length; i++)
             {
                 var statusPtr = (Status*)statusList.GetStatusAddress(i);
@@ -353,7 +353,7 @@ namespace NoClippy.Modules
 
         private unsafe void UpdateDualcast()
         {
-            var statusList = DalamudApi.ObjectTable.LocalPlayer?.StatusList;
+            var statusList = DalamudApi.ClientState.LocalPlayer?.StatusList;
             if (statusList == null)
             {
                 predictDualcast = false;
@@ -369,7 +369,7 @@ namespace NoClippy.Modules
 
         private unsafe void CastBegin(ulong objectID, nint packetData)
         {
-            if (!NoClippy.Config.PredictDualcast || DalamudApi.ObjectTable.LocalPlayer?.ClassJob.RowId != 35 || *(byte*)(packetData + 2) != 1) return;
+            if (!NoClippy.Config.PredictDualcast || DalamudApi.ClientState.LocalPlayer?.ClassJob.RowId != 35 || *(byte*)(packetData + 2) != 1) return;
 
             var actionID = *(ushort*)packetData;
             if (actionID < 9) return; // Special actions
@@ -424,7 +424,7 @@ namespace NoClippy.Modules
             PluginUI.SetItemTooltip("This is a very early attempt at fixing a major problem with status effects and certain skills." +
                 "\nThe server should decline invalid attempts, but these settings could cause more invalid packets than usual.");
 
-            ImGui.Columns(2, "Columns", false);
+            ImGui.Columns(2, null, false);
 
             if (ImGui.Checkbox("Predict Statuses", ref NoClippy.Config.PredictStatusApplications))
                 NoClippy.Config.Save();
@@ -452,6 +452,7 @@ namespace NoClippy.Modules
         {
             Game.OnUseActionLocation += UseActionLocation;
             Game.OnUpdate += Update;
+            Game.OnUpdateStatusList += UpdateStatusList;
             Game.OnCastBegin += CastBegin;
             Game.OnCastInterrupt += CastInterrupt;
         }
@@ -460,6 +461,7 @@ namespace NoClippy.Modules
         {
             Game.OnUseActionLocation -= UseActionLocation;
             Game.OnUpdate -= Update;
+            Game.OnUpdateStatusList -= UpdateStatusList;
             Game.OnCastBegin -= CastBegin;
             Game.OnCastInterrupt -= CastInterrupt;
         }
