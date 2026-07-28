@@ -80,7 +80,9 @@ namespace NoClippy
         {
             var statusPtr = (Status*)(statusList + 0x8 + 0xC * slot);
             var oldStatusID = statusPtr->StatusId;
-            var oldSourceID = statusPtr->SourceId;
+            // API13 FFXIVClientStructs dropped Status.SourceId (uint); SourceObject.ObjectId
+            // is the same value (api12 shipped both fields side by side).
+            var oldSourceID = statusPtr->SourceObject.ObjectId;
             var ret = UpdateStatusHook.Original(statusList, slot, statusID, remainingTime, stackParam, sourceID, individualUpdate);
 
             if (DalamudApi.ClientState.LocalPlayer is not { } p || statusList.ToInt64() != p.StatusList.Address.ToInt64()) return ret;
@@ -96,9 +98,21 @@ namespace NoClippy
             return ret;
         }
 
-        public static event IGameNetwork.OnNetworkMessageDelegate OnNetworkMessage;
-        private static void NetworkMessage(nint dataPtr, ushort opCode, uint sourceActorId, uint targetActorId, NetworkMessageDirection direction) =>
-            OnNetworkMessage?.Invoke(dataPtr, opCode, sourceActorId, targetActorId, direction);
+        // API13: IGameNetwork is [Obsolete(error: true)], so the service-based subscription
+        // is gone. This mirrors upstream's own API13 answer (NoClippy a54d717 "API13 Update
+        // (#69)"): hook ProcessZonePacketUp directly and raise ZoneUp per outgoing packet.
+        // Only outbound packets were ever consumed here, so behaviour is unchanged.
+        private delegate byte ProcessZonePacketUpDelegate(nint a1, nint dataPtr, nint a3, byte a4);
+        private static Hook<ProcessZonePacketUpDelegate> ProcessZonePacketUpHook;
+
+        public delegate void NetworkMessageEventDelegate(NetworkMessageDirection direction);
+        public static event NetworkMessageEventDelegate OnNetworkMessageDelegate;
+
+        private static byte NetworkMessageDetour(nint a1, nint dataPtr, nint a3, byte a4)
+        {
+            OnNetworkMessageDelegate?.Invoke(NetworkMessageDirection.ZoneUp);
+            return ProcessZonePacketUpHook.Original(a1, dataPtr, a3, a4);
+        }
 
         public static void Initialize()
         {
@@ -106,18 +120,28 @@ namespace NoClippy
 
             UseActionHook = DalamudApi.GameInteropProvider.HookFromAddress<UseActionDelegate>((nint)ActionManager.MemberFunctionPointers.UseAction, UseActionDetour);
             UseActionLocationHook = DalamudApi.GameInteropProvider.HookFromAddress<UseActionLocationDelegate>((nint)ActionManager.MemberFunctionPointers.UseActionLocation, UseActionLocationDetour);
-            CastBeginHook = DalamudApi.GameInteropProvider.HookFromAddress<CastBeginDelegate>(DalamudApi.SigScanner.ScanText("40 56 41 56 48 81 EC ?? ?? ?? ?? 48 8B F2"), CastBeginDetour); // Bad sig, found within ActorCast packet
-            CastInterruptHook = DalamudApi.GameInteropProvider.HookFromAddress<CastInterruptDelegate>(DalamudApi.SigScanner.ScanText("E8 ?? ?? ?? ?? EB 6A 41 8B D6"), CastInterruptDetour);
-            ReceiveActionEffectHook = DalamudApi.GameInteropProvider.HookFromAddress<ReceiveActionEffectDelegate>(DalamudApi.SigScanner.ScanModule("40 55 53 56 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 70 "), ReceiveActionEffectDetour);
-            UpdateStatusHook = DalamudApi.GameInteropProvider.HookFromAddress<UpdateStatusDelegate>(DalamudApi.SigScanner.ScanText("E8 ?? ?? ?? ?? FF C6 48 8D 5B 0C"), UpdateStatusDetour);
-            
-            DalamudApi.GameNetwork.NetworkMessage += NetworkMessage;
+            CastBeginHook = DalamudApi.GameInteropProvider.HookFromAddress<CastBeginDelegate>(DalamudApi.SigScanner.ScanText("40 53 57 48 81 EC ?? ?? ?? ?? 48 8B FA 8B D1"), CastBeginDetour); // Bad sig, found within ActorCast packet
+            CastInterruptHook = DalamudApi.GameInteropProvider.HookFromAddress<CastInterruptDelegate>(DalamudApi.SigScanner.ScanText("48 8B C4 48 83 EC 48 48 89 58 08"), CastInterruptDetour);
+            // C-fix(7.3): was 3c97a6e "Fix for 7.2"'s `40 55 53 56 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ...
+            // 48 89 45 70`, which threw KeyNotFoundException on TC game v7.20 (runtime-observed 2026-07-28,
+            // NoClippy.Game.Initialize line 125). Value below is a54d717 "API13 Update (#69)" (2025-08-07) --
+            // the same commit that supplied this file's CastBegin / CastInterrupt / UpdateStatus values, all
+            // three of which now resolve on v7.20. Unchanged through the last pre-7.4 revision (7471e29,
+            // 2025-12-19); upstream only replaced it at 9f88cc8 (2026-01-28) with
+            // ActionEffectHandler.Addresses.Receive.Value, which is the fallback if this still fails.
+            ReceiveActionEffectHook = DalamudApi.GameInteropProvider.HookFromAddress<ReceiveActionEffectDelegate>(DalamudApi.SigScanner.ScanModule("40 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24"), ReceiveActionEffectDetour);
+            UpdateStatusHook = DalamudApi.GameInteropProvider.HookFromAddress<UpdateStatusDelegate>(DalamudApi.SigScanner.ScanText("E8 ?? ?? ?? ?? 40 0A F0 48 8D 5B"), UpdateStatusDetour);
+            // porting-note: this sig is identical in upstream's API13 commit and in TC_ok
+            // (ffxiv_bossmod PacketInterceptor.cs, WrathCombo ECommons GameNetworkAddressResolver.cs),
+            // i.e. it is empirically valid on the TC game binary — not an international-only value.
+            ProcessZonePacketUpHook = DalamudApi.GameInteropProvider.HookFromAddress<ProcessZonePacketUpDelegate>(DalamudApi.SigScanner.ScanText("48 89 5C 24 ?? 48 89 74 24 ?? 4C 89 64 24 ?? 55 41 56 41 57 48 8B EC 48 83 EC 70"), NetworkMessageDetour);
 
             UseActionHook.Enable();
             UseActionLocationHook.Enable();
             CastBeginHook.Enable();
             CastInterruptHook.Enable();
             ReceiveActionEffectHook.Enable();
+            ProcessZonePacketUpHook.Enable();
             //UpdateStatusHook.Enable();
         }
 
@@ -126,7 +150,8 @@ namespace NoClippy
 
         public static void Dispose()
         {
-            DalamudApi.GameNetwork.NetworkMessage -= NetworkMessage;
+            ProcessZonePacketUpHook?.Dispose();
+            OnNetworkMessageDelegate = null;
 
             UseActionHook?.Dispose();
             OnUseAction = null;

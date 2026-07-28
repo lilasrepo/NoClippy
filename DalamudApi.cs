@@ -39,8 +39,8 @@ public class DalamudApi
     [PluginService]
     public static IGameInteropProvider GameInteropProvider { get; private set; }
 
-    [PluginService]
-    public static IGameNetwork GameNetwork { get; private set; }
+    // API13: IGameNetwork removed as a service (obsolete-as-error). Outgoing packets are
+    // now observed via Game.ProcessZonePacketUpHook — see Game.cs.
 
     [PluginService]
     public static INotificationManager NotificationManager { get; private set; }
