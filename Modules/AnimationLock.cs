@@ -221,33 +221,33 @@ namespace NoClippy.Modules
 
         public override void DrawConfig()
         {
-            if (ImGui.Checkbox("Enable Animation Lock Reduction", ref Config.EnableAnimLockComp))
+            if (ImGui.Checkbox(TcLoc.L("Enable Animation Lock Reduction"), ref Config.EnableAnimLockComp))
                 Config.Save();
-            PluginUI.SetItemTooltip("Modifies the way the game handles animation lock," +
-                "\ncausing it to simulate 10 ms ping.");
+            PluginUI.SetItemTooltip(TcLoc.T("Modifies the way the game handles animation lock," +
+                "\ncausing it to simulate 10 ms ping."));
 
             if (Config.EnableAnimLockComp)
             {
                 ImGui.Columns(2, "AnimlockColumns", false);
 
-                if (ImGui.Checkbox("Enable Logging", ref Config.EnableLogging))
+                if (ImGui.Checkbox(TcLoc.L("Enable Logging"), ref Config.EnableLogging))
                     Config.Save();
 
                 ImGui.NextColumn();
 
                 var _ = IsDryRunEnabled;
-                if (ImGui.Checkbox("Dry Run", ref _))
+                if (ImGui.Checkbox(TcLoc.L("Dry Run"), ref _))
                 {
                     Config.EnableDryRun = _;
                     enableAnticheat = false;
                     Config.Save();
                 }
-                PluginUI.SetItemTooltip("The plugin will still log and perform calculations, but no in-game values will be overwritten.");
+                PluginUI.SetItemTooltip(TcLoc.T("The plugin will still log and perform calculations, but no in-game values will be overwritten."));
             }
 
             ImGui.Columns(1);
 
-            ImGui.TextUnformatted($"Reduced a total time of {TimeSpan.FromSeconds(Config.TotalAnimationLockReduction):d\\:hh\\:mm\\:ss} from {Config.TotalActionsReduced} actions");
+            ImGui.TextUnformatted(TcLoc.T($"Reduced a total time of {TimeSpan.FromSeconds(Config.TotalAnimationLockReduction):d\\:hh\\:mm\\:ss} from {Config.TotalActionsReduced} actions"));
         }
 
         public override void Enable()

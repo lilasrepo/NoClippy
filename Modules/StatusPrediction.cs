@@ -415,34 +415,34 @@ namespace NoClippy.Modules
         {
             var red = new Vector4(1, 0.25f, 0.25f, 1);
             ImGui.BeginGroup();
-            TextCenter(Vector4.One, "Sorry! Temporarily disabled for Dawntrail.");
-            TextCenter(red, "!!!!!USE AT OWN RISK!!!!!");
-            TextCenter(red, "Experimental prediction settings.");
+            TextCenter(Vector4.One, TcLoc.T("Sorry! Temporarily disabled for Dawntrail."));
+            TextCenter(red, TcLoc.T("!!!!!USE AT OWN RISK!!!!!"));
+            TextCenter(red, TcLoc.T("Experimental prediction settings."));
             ImGui.Dummy(new Vector2(1000, 8));
             ImGui.EndGroup();
             ImGui.BeginDisabled();
-            PluginUI.SetItemTooltip("This is a very early attempt at fixing a major problem with status effects and certain skills." +
-                "\nThe server should decline invalid attempts, but these settings could cause more invalid packets than usual.");
+            PluginUI.SetItemTooltip(TcLoc.T("This is a very early attempt at fixing a major problem with status effects and certain skills." +
+                "\nThe server should decline invalid attempts, but these settings could cause more invalid packets than usual."));
 
             ImGui.Columns(2, "Columns", false);
 
-            if (ImGui.Checkbox("Predict Statuses", ref NoClippy.Config.PredictStatusApplications))
+            if (ImGui.Checkbox(TcLoc.L("Predict Statuses"), ref NoClippy.Config.PredictStatusApplications))
                 NoClippy.Config.Save();
-            PluginUI.SetItemTooltip("Removes the effects of lag on certain statuses." +
-                "\nCurrently supported:\nSwiftcast\nTriplecast\nAcceleration\nKassatsu\nEukrasia");
+            PluginUI.SetItemTooltip(TcLoc.T("Removes the effects of lag on certain statuses." +
+                "\nCurrently supported:\nSwiftcast\nTriplecast\nAcceleration\nKassatsu\nEukrasia"));
 
             ImGui.NextColumn();
 
-            if (ImGui.Checkbox("Predict Mudras", ref NoClippy.Config.PredictMudras))
+            if (ImGui.Checkbox(TcLoc.L("Predict Mudras"), ref NoClippy.Config.PredictMudras))
                 NoClippy.Config.Save();
-            PluginUI.SetItemTooltip("Removes the effects of lag on using Mudras and Ninjutsu.");
+            PluginUI.SetItemTooltip(TcLoc.T("Removes the effects of lag on using Mudras and Ninjutsu."));
 
             ImGui.NextColumn();
 
-            if (ImGui.Checkbox("Predict Dualcast", ref NoClippy.Config.PredictDualcast))
+            if (ImGui.Checkbox(TcLoc.L("Predict Dualcast"), ref NoClippy.Config.PredictDualcast))
                 NoClippy.Config.Save();
-            PluginUI.SetItemTooltip("Mostly removes the effects of lag on dualcast." +
-                "\nWarning: Can easily desync with extremely high lag and slidecasting too early.");
+            PluginUI.SetItemTooltip(TcLoc.T("Mostly removes the effects of lag on dualcast." +
+                "\nWarning: Can easily desync with extremely high lag and slidecasting too early."));
 
             ImGui.Columns(1);
             ImGui.EndDisabled();

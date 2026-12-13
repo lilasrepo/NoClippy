@@ -1,0 +1,49 @@
+{
+  "_config": {
+    "project": ".",
+    "pi_expr": "global::Dalamud.DalamudApi.PluginInterface",
+    "include": [
+      "Modules/*.cs"
+    ],
+    "extra_calls": {
+      "PluginUI.SetItemTooltip": {
+        "args": [
+          0
+        ],
+        "kind": "T"
+      },
+      "TextCenter": {
+        "args": [
+          1
+        ],
+        "kind": "T"
+      }
+    }
+  },
+  "strings": {
+    "Enable Animation Lock Reduction": "啟用動作硬直縮減",
+    "Modifies the way the game handles animation lock,\ncausing it to simulate 10 ms ping.": "修改遊戲處理動作硬直的方式，\n模擬 10 ms 延遲的效果。",
+    "Enable Logging": "啟用記錄",
+    "Dry Run": "模擬執行",
+    "The plugin will still log and perform calculations, but no in-game values will be overwritten.": "插件仍會記錄並進行計算，但不會覆寫任何遊戲內數值。",
+    "Output to Chat Log": "輸出到訊息視窗",
+    "Sends logging to the chat log instead.": "改為將記錄輸出到訊息視窗。",
+    "Log Chat Type": "記錄頻道",
+    "Overrides the default Dalamud chat channel.": "覆寫 Dalamud 的預設聊天頻道。",
+    "Enable Encounter Stats": "啟用戰鬥統計",
+    "Tracks clips and wasted GCD time while in combat, and logs the total afterwards.": "戰鬥中追蹤卡 GCD 次數與浪費的 GCD 時間，並在戰鬥結束後記錄總計。",
+    "Enable Stats Logging": "啟用統計記錄",
+    "Logs individual encounter clips and wasted GCD time.": "記錄每場戰鬥的卡 GCD 次數與浪費的 GCD 時間。",
+    "Sorry! Temporarily disabled for Dawntrail.": "抱歉！因應黃金之章暫時停用。",
+    "!!!!!USE AT OWN RISK!!!!!": "!!!!!使用風險自負!!!!!",
+    "Experimental prediction settings.": "實驗性的預測設定。",
+    "This is a very early attempt at fixing a major problem with status effects and certain skills.\nThe server should decline invalid attempts, but these settings could cause more invalid packets than usual.": "這是修正狀態效果與部分技能重大問題的早期嘗試。\n伺服器應會拒絕無效的請求，但這些設定可能讓無效封包比平常更多。",
+    "Predict Statuses": "預測狀態",
+    "Removes the effects of lag on certain statuses.\nCurrently supported:\nSwiftcast\nTriplecast\nAcceleration\nKassatsu\nEukrasia": "消除延遲對部分狀態的影響。\n目前支援：\n即刻詠唱\n三連詠唱\n促進\n活殺自在\n均衡",
+    "Predict Mudras": "預測結印",
+    "Removes the effects of lag on using Mudras and Ninjutsu.": "消除延遲對結印與忍術的影響。",
+    "Predict Dualcast": "預測連續魔法",
+    "Mostly removes the effects of lag on dualcast.\nWarning: Can easily desync with extremely high lag and slidecasting too early.": "大致消除延遲對連續魔法的影響。\n警告：延遲極高或太早滑步時容易不同步。",
+    "Reduced a total time of {0:d\\:hh\\:mm\\:ss} from {1} actions": "已從 {1} 個動作中共縮減 {0:d\\:hh\\:mm\\:ss}"
+  }
+}
