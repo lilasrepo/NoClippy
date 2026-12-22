@@ -11,7 +11,7 @@ namespace NoClippy
         public static Configuration Config { get; private set; }
 
         public NoClippy(IDalamudPluginInterface pluginInterface)
-        {
+        { TcMenu.Init(pluginInterface);
             Plugin = this;
             DalamudApi.Initialize(this, pluginInterface);
 

@@ -1,0 +1,16 @@
+{
+  "project": ".",
+  "hook": {
+    "file": "NoClippy.cs",
+    "after": "public NoClippy(IDalamudPluginInterface pluginInterface)\n        {",
+    "expr": "pluginInterface"
+  },
+  "Punchline": {
+    "en": "Reduces the effects of lag on certain aspects of the game, and can show GCD clips",
+    "zh": "降低延遲對部分遊戲機制的影響，並可顯示 GCD 卡住的情況"
+  },
+  "Description": {
+    "en": "Reduces the effects of lag on certain aspects of the game, such as weaving and statuses. Usable as an alternative, or in addition, to XivAlexander.",
+    "zh": "降低延遲對部分遊戲機制的影響，例如插入能力技與狀態效果。可取代 XivAlexander，也可與其併用。"
+  }
+}
