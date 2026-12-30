@@ -13,7 +13,7 @@ internal static class TcLoc
     {
         get
         {
-            try { return global::Dalamud.DalamudApi.PluginInterface?.UiLanguage == "tw"; }
+            try { return global::Dalamud.DalamudApi.PluginInterface?.UiLanguage is "tw" or "zh"; }
             catch { return false; }
         }
     }
